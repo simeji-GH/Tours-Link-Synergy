@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8f8f8">
-<title>リンクシナジーチェッカー</title>
+<title>アイドル組み合わせ検索</title>
 <style>
 :root{
   --page-bg:#fff; --header-bg:#f7f7f7; --chip:#eeeeef;
@@ -115,12 +115,25 @@ button{cursor:pointer}
   .category-title{font-size:14px}
   .combo-list{grid-template-columns:1fr}
 }
+
+body.menu-left #menuButton{order:-1}
+body.menu-left #drawer{left:0;right:auto;transform:translateX(-105%);box-shadow:4px 0 18px rgba(0,0,0,.18)}
+body.menu-left #drawer.open{transform:translateX(0)}
+#drawer{overflow-y:auto}
+#menuSide,#resetCombinations{border:1px solid #bbb;background:#fff;border-radius:9px;padding:9px;font-size:14px}
+#menuSide{margin:12px 0 20px;white-space:nowrap}
+.combo-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:24px}
+#page3{flex:1;min-height:0;overflow:auto;padding:14px 12px}
+#synergyIdol{width:100%;padding:10px;border:1px solid #bbb;border-radius:9px;background:white}
+.synergy-row{padding:10px 12px;margin:6px 0;border-radius:9px;background:#eee;overflow-wrap:anywhere}
+.synergy-row.highlight{background:#d8f2df;font-weight:700;border:1px solid #83bd91}
+#synergyCount{font-size:13px;color:#555;margin:12px 0}
 </style>
 </head>
 <body>
 <header id="header">
   <div id="headerSpacer"></div>
-  <label id="redOnlyLabel"><input type="checkbox" id="redOnly">3組のみ</label>
+  <label id="redOnlyLabel"><input type="checkbox" id="redOnly">赤のみ</label>
   <button class="icon-button" id="menuButton" aria-label="メニューを開く">
     <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
@@ -134,6 +147,13 @@ button{cursor:pointer}
     <div id="conditionSummaryRow"><div id="conditionSummary"></div><button id="conditionChange">条件変更</button></div>
     <div id="page2OptionsArea" style="flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 12px calc(var(--result-height) + 22px)"></div>
   </section>
+  <section id="page3" class="hidden">
+    <h2 class="section-title">リンクシナジー一覧</h2>
+    <label for="synergyIdol">アイドルを選択</label>
+    <select id="synergyIdol"><option value="">選択しない</option></select>
+    <div id="synergyCount" aria-live="polite"></div>
+    <div id="synergyList"></div>
+  </section>
 </main>
 
 <div id="result"></div>
@@ -143,6 +163,8 @@ button{cursor:pointer}
   <div class="drawer-title">メニュー</div>
   <button class="drawer-link active" data-page="1">ページ1</button>
   <button class="drawer-link" data-page="2">ページ2</button>
+  <button class="drawer-link" data-page="3">ページ3</button>
+  <button id="menuSide">メニュー位置：右</button>
   <button id="drawerReload">データ更新</button>
 </nav>
 
@@ -160,7 +182,7 @@ button{cursor:pointer}
       <select id="idolSelect1" aria-label="1人目"><option value="">選択しない</option></select>
       <select id="idolSelect2" aria-label="2人目"><option value="">選択しない</option></select>
     </div>
-    <div class="section-title" style="margin-top:24px">組み合わせ内容（複数選択可）</div>
+    <div class="combo-heading"><div class="section-title">組み合わせ内容（複数選択可）</div><button id="resetCombinations" type="button">一括リセット</button></div>
     <label id="eventPresetLabel"><input id="eventPreset" type="checkbox">第1回イベント</label>
     <div id="combinationList"></div>
   </div>
@@ -313,7 +335,10 @@ function renderAll(){
   renderOptionGroups(document.getElementById("page2OptionsArea"),2);
   renderCombinationSettings();
   populateIdolSelects();
-  updateUI(1);updateUI(2);setResultHeight();
+  renderSynergy();
+  if(currentPage===3) document.getElementById("result").replaceChildren();
+  else updateUI(currentPage);
+  setResultHeight();
 }
 function toggleOption(name,page){
   const selected=page===1?selectedPage1:selectedPage2;
@@ -342,7 +367,7 @@ function updateUI(page){
     content.innerHTML=`<span>${escapeHTML(name)}</span>`;
     if(selected.includes(name)){
       el.classList.add("selected");
-      content.innerHTML+=`<span class="recommend-label">選択中</span>`;
+      content.innerHTML+=`<span class="recommend-label">おすすめ</span>`;
       return;
     }
     let matches;
@@ -480,16 +505,44 @@ document.getElementById("confirmConditions").addEventListener("click",()=>{
   updateUI(2);
 });
 
+/* ページ3：data.csv の返しデータから発動可能なリンクシナジーを抽出 */
+function renderSynergy(){
+  const select=document.getElementById("synergyIdol");
+  const keep=select.value;
+  select.replaceChildren(new Option("選択しない",""));
+  options.forEach(o=>select.add(new Option(o.name,o.name)));
+  if(options.some(o=>o.name===keep)) select.value=keep;
+  const names=[...new Set([...combinations.map(c=>c.name),...data.flatMap(r=>r.results)])];
+  const matches=new Set(data.filter(r=>select.value && r.options.includes(select.value)).flatMap(r=>r.results));
+  const root=document.getElementById("synergyList");root.replaceChildren();
+  const groups=new Map();
+  names.forEach(name=>{const cat=combinations.find(c=>c.name===name)?.category||"その他";if(!groups.has(cat))groups.set(cat,[]);groups.get(cat).push(name);});
+  groups.forEach((items,cat)=>{const h=document.createElement("h3");h.className="section-title";h.textContent=cat;root.append(h);items.forEach(name=>{const row=document.createElement("div");row.className="synergy-row";row.textContent=name;if(matches.has(name)){row.classList.add("highlight");row.textContent="✓ "+name;}root.append(row);});});
+  document.getElementById("synergyCount").textContent=select.value?`発動可能：${names.filter(n=>matches.has(n)).length} / ${names.length} 件`:`全 ${names.length} 件`;
+}
+document.getElementById("synergyIdol").addEventListener("change",renderSynergy);
+document.getElementById("resetCombinations").addEventListener("click",()=>{
+  selectedCombinations=[];
+  document.querySelectorAll('#combinationList input[type="checkbox"]').forEach(box=>box.checked=false);
+  syncEventPreset();
+});
+let menuSide="right";
+try{if(localStorage.getItem("menuSide")==="left")menuSide="left";}catch(_){}
+function applyMenuSide(){document.body.classList.toggle("menu-left",menuSide==="left");document.getElementById("menuSide").textContent="メニュー位置："+(menuSide==="left"?"左":"右");}
+applyMenuSide();
+document.getElementById("menuSide").addEventListener("click",()=>{closeDrawer();menuSide=menuSide==="left"?"right":"left";applyMenuSide();try{localStorage.setItem("menuSide",menuSide);}catch(_){}});
 /* ページ切り替え・メニュー */
 function setPage(page){
   currentPage=page;
   document.getElementById("page1").classList.toggle("hidden",page!==1);
   document.getElementById("page2Results").classList.toggle("hidden",page!==2);
+  document.getElementById("page3").classList.toggle("hidden",page!==3);
   document.getElementById("redOnlyLabel").classList.toggle("hidden",page!==1);
   document.querySelectorAll(".drawer-link").forEach(b=>b.classList.toggle("active",Number(b.dataset.page)===page));
   closeDrawer();
   if(page===2 && !selectedIdols.length && !selectedCombinations.length) openSettings();
-  updateUI(page);
+  if(page===3){document.getElementById("result").replaceChildren();renderSynergy();setResultHeight();}
+  else updateUI(page);
 }
 function openDrawer(){
   document.getElementById("menuBackdrop").classList.remove("hidden");
