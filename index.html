@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f8f8f8">
-<title>アイドル組み合わせ検索</title>
+<title>リンクシナジーチェッカー</title>
 <style>
 :root{
   --page-bg:#fff; --header-bg:#f7f7f7; --chip:#eeeeef;
@@ -128,12 +128,23 @@ body.menu-left #drawer.open{transform:translateX(0)}
 .synergy-row{padding:10px 12px;margin:6px 0;border-radius:9px;background:#eee;overflow-wrap:anywhere}
 .synergy-row.highlight{background:#d8f2df;font-weight:700;border:1px solid #83bd91}
 #synergyCount{font-size:13px;color:#555;margin:12px 0}
+#appTitle{flex:1;min-width:0;margin:0;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",Meiryo,system-ui,sans-serif;font-weight:700;font-size:clamp(15px,4.5vw,21px);line-height:1.3}
+#menuButton{flex-shrink:0}
+#header{gap:8px}
+#formationControls{display:flex;justify-content:flex-end;align-items:center;padding:6px 12px;min-height:46px}
+#optionsArea{padding-top:8px}
+.recommend-label{color:#287344}
+#page4{flex:1;min-height:0;overflow:auto;padding:14px 12px}
+#reverseSynergy{width:100%;padding:10px;border:1px solid #bbb;border-radius:9px;background:white;font:inherit}
+#reverseCount{font-size:13px;color:#555;margin:12px 0}
+#reverseList .option{background:var(--selected);border-color:var(--selected-border)}
+html,body{overscroll-behavior-x:none}
+#main{touch-action:pan-y pinch-zoom}
 </style>
 </head>
 <body>
 <header id="header">
-  <div id="headerSpacer"></div>
-  <label id="redOnlyLabel"><input type="checkbox" id="redOnly">赤のみ</label>
+  <h1 id="appTitle">リンクシナジーチェッカー</h1>
   <button class="icon-button" id="menuButton" aria-label="メニューを開く">
     <svg viewBox="0 0 24 24"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
   </button>
@@ -141,6 +152,7 @@ body.menu-left #drawer.open{transform:translateX(0)}
 
 <main id="main">
   <section id="page1">
+    <div id="formationControls"><label id="redOnlyLabel"><input type="checkbox" id="redOnly">3組のみ</label></div>
     <div id="optionsArea"></div>
   </section>
   <section id="page2Results" class="hidden">
@@ -154,6 +166,13 @@ body.menu-left #drawer.open{transform:translateX(0)}
     <div id="synergyCount" aria-live="polite"></div>
     <div id="synergyList"></div>
   </section>
+  <section id="page4" class="hidden">
+    <h2 class="section-title">リンクシナジー引き</h2>
+    <label for="reverseSynergy">リンクシナジーを選択</label>
+    <select id="reverseSynergy"><option value="">選択しない</option></select>
+    <div id="reverseCount" aria-live="polite"></div>
+    <div id="reverseList"></div>
+  </section>
 </main>
 
 <div id="result"></div>
@@ -161,17 +180,18 @@ body.menu-left #drawer.open{transform:translateX(0)}
 <div id="menuBackdrop" class="hidden"></div>
 <nav id="drawer" aria-label="ページメニュー">
   <div class="drawer-title">メニュー</div>
-  <button class="drawer-link active" data-page="1">ページ1</button>
-  <button class="drawer-link" data-page="2">ページ2</button>
-  <button class="drawer-link" data-page="3">ページ3</button>
+  <button class="drawer-link active" data-page="1">編成</button>
+  <button class="drawer-link" data-page="2">プライムマッチフェス</button>
+  <button class="drawer-link" data-page="3">アイドル引き</button>
+  <button class="drawer-link" data-page="4">リンクシナジー引き</button>
   <button id="menuSide">メニュー位置：右</button>
   <button id="drawerReload">データ更新</button>
 </nav>
 
 <div id="overlayBackdrop" class="hidden"></div>
-<section id="settingsOverlay" class="hidden" aria-label="ページ2の条件設定">
+<section id="settingsOverlay" class="hidden" aria-label="プライムマッチフェスの条件設定">
   <div id="settingsHeader">
-    <h2>ページ2 条件設定</h2>
+    <h2>プライムマッチフェス 条件設定</h2>
     <button class="icon-button" id="closeSettings" aria-label="条件設定を閉じる">
       <svg viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></svg>
     </button>
@@ -336,7 +356,8 @@ function renderAll(){
   renderCombinationSettings();
   populateIdolSelects();
   renderSynergy();
-  if(currentPage===3) document.getElementById("result").replaceChildren();
+  renderReverseSynergy();
+  if(currentPage>=3) document.getElementById("result").replaceChildren();
   else updateUI(currentPage);
   setResultHeight();
 }
@@ -367,7 +388,7 @@ function updateUI(page){
     content.innerHTML=`<span>${escapeHTML(name)}</span>`;
     if(selected.includes(name)){
       el.classList.add("selected");
-      content.innerHTML+=`<span class="recommend-label">おすすめ</span>`;
+      content.innerHTML+=`<span class="recommend-label">選択中</span>`;
       return;
     }
     let matches;
@@ -516,11 +537,32 @@ function renderSynergy(){
   const matches=new Set(data.filter(r=>select.value && r.options.includes(select.value)).flatMap(r=>r.results));
   const root=document.getElementById("synergyList");root.replaceChildren();
   const groups=new Map();
-  names.forEach(name=>{const cat=combinations.find(c=>c.name===name)?.category||"その他";if(!groups.has(cat))groups.set(cat,[]);groups.get(cat).push(name);});
+  names.filter(name=>matches.has(name)).forEach(name=>{const cat=combinations.find(c=>c.name===name)?.category||"その他";if(!groups.has(cat))groups.set(cat,[]);groups.get(cat).push(name);});
   groups.forEach((items,cat)=>{const h=document.createElement("h3");h.className="section-title";h.textContent=cat;root.append(h);items.forEach(name=>{const row=document.createElement("div");row.className="synergy-row";row.textContent=name;if(matches.has(name)){row.classList.add("highlight");row.textContent="✓ "+name;}root.append(row);});});
-  document.getElementById("synergyCount").textContent=select.value?`発動可能：${names.filter(n=>matches.has(n)).length} / ${names.length} 件`:`全 ${names.length} 件`;
+  document.getElementById("synergyCount").textContent=select.value?`発動可能：${names.filter(n=>matches.has(n)).length} / ${names.length} 件`:"アイドルを選択してください";
+  if(select.value && !matches.size) root.textContent="該当なし";
 }
 document.getElementById("synergyIdol").addEventListener("change",renderSynergy);
+function renderReverseSynergy(){
+  const select=document.getElementById("reverseSynergy"), keep=select.value;
+  select.replaceChildren(new Option("選択しない",""));
+  const groups=new Map();
+  const names=[...new Set([...combinations.map(c=>c.name),...data.flatMap(r=>r.results)])];
+  names.forEach(name=>{const cat=combinations.find(c=>c.name===name)?.category||"その他";if(!groups.has(cat))groups.set(cat,[]);groups.get(cat).push(name);});
+  groups.forEach((items,cat)=>{const group=document.createElement("optgroup");group.label=cat;items.forEach(name=>group.append(new Option(name,name)));select.append(group);});
+  if(names.includes(keep))select.value=keep;
+  const root=document.getElementById("reverseList");root.replaceChildren();
+  const count=document.getElementById("reverseCount");
+  if(!select.value){count.textContent="リンクシナジーを選択してください";return;}
+  const matches=new Set(data.filter(r=>r.results.includes(select.value)).flatMap(r=>r.options));
+  const idols=options.filter(o=>matches.has(o.name));
+  count.textContent=`該当アイドル：${idols.length} 名`;
+  const brands=new Map();
+  idols.forEach(o=>{if(!brands.has(o.category))brands.set(o.category,[]);brands.get(o.category).push(o);});
+  brands.forEach((items,cat)=>{const section=document.createElement("section");section.className="category";const h=document.createElement("h2");h.className="category-title";h.innerHTML=brandSVG(cat)+`<span>${escapeHTML(cat)}</span>`;const grid=document.createElement("div");grid.className="grid";items.forEach(o=>{const chip=document.createElement("div");chip.className="option";chip.textContent=o.name;grid.append(chip);});section.append(h,grid);root.append(section);});
+  if(!idols.length)root.textContent="該当なし";
+}
+document.getElementById("reverseSynergy").addEventListener("change",renderReverseSynergy);
 document.getElementById("resetCombinations").addEventListener("click",()=>{
   selectedCombinations=[];
   document.querySelectorAll('#combinationList input[type="checkbox"]').forEach(box=>box.checked=false);
@@ -537,11 +579,13 @@ function setPage(page){
   document.getElementById("page1").classList.toggle("hidden",page!==1);
   document.getElementById("page2Results").classList.toggle("hidden",page!==2);
   document.getElementById("page3").classList.toggle("hidden",page!==3);
+  document.getElementById("page4").classList.toggle("hidden",page!==4);
   document.getElementById("redOnlyLabel").classList.toggle("hidden",page!==1);
   document.querySelectorAll(".drawer-link").forEach(b=>b.classList.toggle("active",Number(b.dataset.page)===page));
   closeDrawer();
   if(page===2 && !selectedIdols.length && !selectedCombinations.length) openSettings();
   if(page===3){document.getElementById("result").replaceChildren();renderSynergy();setResultHeight();}
+  else if(page===4){document.getElementById("result").replaceChildren();renderReverseSynergy();setResultHeight();}
   else updateUI(page);
 }
 function openDrawer(){
@@ -553,6 +597,22 @@ function closeDrawer(){
   document.getElementById("drawer").classList.remove("open");
 }
 document.getElementById("menuButton").addEventListener("click",openDrawer);
+let edgeGesture=null;
+document.addEventListener("touchstart",e=>{
+  edgeGesture=null;
+  if(e.touches.length!==1 || document.getElementById("drawer").classList.contains("open") || !document.getElementById("settingsOverlay").classList.contains("hidden"))return;
+  const t=e.touches[0],w=document.documentElement.clientWidth;
+  if(menuSide==="right"?t.clientX>=w-32:t.clientX<=32)edgeGesture={x:t.clientX,y:t.clientY,side:menuSide};
+},{passive:true});
+document.addEventListener("touchmove",e=>{
+  if(!edgeGesture)return;
+  if(e.touches.length!==1){edgeGesture=null;return;}
+  const t=e.touches[0],dx=t.clientX-edgeGesture.x,dy=t.clientY-edgeGesture.y;
+  if(Math.abs(dy)>24 && Math.abs(dy)>Math.abs(dx)){edgeGesture=null;return;}
+  const inward=edgeGesture.side==="right"?-dx:dx;
+  if(inward>65 && inward>Math.abs(dy)*1.5){edgeGesture=null;openDrawer();}
+},{passive:true});
+for(const event of ["touchend","touchcancel"])document.addEventListener(event,()=>{edgeGesture=null;},{passive:true});
 document.getElementById("menuBackdrop").addEventListener("click",closeDrawer);
 document.querySelectorAll(".drawer-link").forEach(button=>button.addEventListener("click",()=>setPage(Number(button.dataset.page))));
 document.getElementById("conditionChange").addEventListener("click",openSettings);
