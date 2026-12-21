@@ -105,7 +105,7 @@ button{cursor:pointer}
 #toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));
   transform:translate(-50%,14px);opacity:0;pointer-events:none;z-index:50;
   background:rgba(30,30,30,.92);color:#fff;border-radius:22px;padding:11px 17px;
-  width:max-content;max-width:calc(100vw - 32px);font-size:14px;text-align:center;
+  width:max-content;max-width:calc(100vw - 32px);font-size:14px;text-align:left;
   transition:opacity .22s ease,transform .22s ease;white-space:pre-wrap}
 #toast.show{opacity:1;transform:translate(-50%,0)}
 .loading{opacity:.6;pointer-events:none}
@@ -131,7 +131,8 @@ body.menu-left #drawer.open{transform:translateX(0)}
 #appTitle{flex:1;min-width:0;margin:0;font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN",Meiryo,system-ui,sans-serif;font-weight:700;font-size:clamp(15px,4.5vw,21px);line-height:1.3}
 #menuButton{flex-shrink:0}
 #header{gap:8px}
-#formationControls{display:flex;justify-content:flex-end;align-items:center;padding:6px 12px;min-height:46px}
+#formationControls{display:flex;justify-content:flex-end;align-items:center;gap:8px;padding:6px 12px;min-height:46px}
+.reset-idols{border:1px solid #bbb;background:#f5f5f5;border-radius:9px;padding:8px 10px;white-space:nowrap;font-size:14px}
 #optionsArea{padding-top:8px}
 .recommend-label{color:#287344}
 #page4{flex:1;min-height:0;overflow:auto;padding:14px 12px}
@@ -152,11 +153,11 @@ html,body{overscroll-behavior-x:none}
 
 <main id="main">
   <section id="page1">
-    <div id="formationControls"><label id="redOnlyLabel"><input type="checkbox" id="redOnly">3組のみ</label></div>
+    <div id="formationControls"><label id="redOnlyLabel"><input type="checkbox" id="redOnly">3組のみ</label><button type="button" class="reset-idols" id="resetIdols1">リセット</button></div>
     <div id="optionsArea"></div>
   </section>
   <section id="page2Results" class="hidden">
-    <div id="conditionSummaryRow"><div id="conditionSummary"></div><button id="conditionChange">条件変更</button></div>
+    <div id="conditionSummaryRow"><div id="conditionSummary"></div><button id="conditionChange">条件変更</button><button type="button" class="reset-idols" id="resetIdols2">リセット</button></div>
     <div id="page2OptionsArea" style="flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:8px 12px calc(var(--result-height) + 22px)"></div>
   </section>
   <section id="page3" class="hidden">
@@ -373,6 +374,14 @@ function toggleOption(name,page){
   }
   updateUI(page);
 }
+document.getElementById("resetIdols1").addEventListener("click",()=>{
+  selectedPage1=[];
+  updateUI(1);
+});
+document.getElementById("resetIdols2").addEventListener("click",()=>{
+  selectedPage2=[];
+  updateUI(2);
+});
 function rowsMatchingIdols(){
   return data.filter(row=>selectedIdols.every(idol=>row.options.includes(idol)));
 }
@@ -537,10 +546,17 @@ function renderSynergy(){
   const matches=new Set(data.filter(r=>select.value && r.options.includes(select.value)).flatMap(r=>r.results));
   const root=document.getElementById("synergyList");root.replaceChildren();
   const groups=new Map();
-  names.filter(name=>matches.has(name)).forEach(name=>{const cat=combinations.find(c=>c.name===name)?.category||"その他";if(!groups.has(cat))groups.set(cat,[]);groups.get(cat).push(name);});
+  if(select.value){
+    // 発動可能な項目が0件でも、CSVに登録されている分類の見出しは表示する
+    names.forEach(name=>{
+      const cat=combinations.find(c=>c.name===name)?.category||"その他";
+      if(!groups.has(cat))groups.set(cat,[]);
+      if(matches.has(name))groups.get(cat).push(name);
+    });
+  }
   groups.forEach((items,cat)=>{const h=document.createElement("h3");h.className="section-title";h.textContent=cat;root.append(h);items.forEach(name=>{const row=document.createElement("div");row.className="synergy-row";row.textContent=name;if(matches.has(name)){row.classList.add("highlight");row.textContent="✓ "+name;}root.append(row);});});
   document.getElementById("synergyCount").textContent=select.value?`発動可能：${names.filter(n=>matches.has(n)).length} / ${names.length} 件`:"アイドルを選択してください";
-  if(select.value && !matches.size) root.textContent="該当なし";
+  if(select.value && !names.length) root.textContent="該当なし";
 }
 document.getElementById("synergyIdol").addEventListener("change",renderSynergy);
 function renderReverseSynergy(){
