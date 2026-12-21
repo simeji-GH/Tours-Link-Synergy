@@ -658,7 +658,7 @@ window.addEventListener("orientationchange",()=>setTimeout(setResultHeight,250))
   const ok=await loadAll(false);
   if(!ok){
     document.getElementById("optionsArea").innerHTML=
-      '<p style="padding:16px">データを読み込めませんでした。CSVファイルがGitHub Pages上にあるか確認してください。</p>';
+      '<p style="padding:16px">データを読み込めませんでした。</p>';
     showToast("データの読み込みに失敗しました");
     return;
   }
