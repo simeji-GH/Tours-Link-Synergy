@@ -284,7 +284,6 @@ function escapeHTML(value){
 }
 function brandSVG(category){
   const color=BRAND_COLORS[category]||"#888";
-  /* 公式ロゴSVGの差し替え位置。現在はブランド色のSVGマークを表示 */
   return `<svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="${color}"/></svg>`;
 }
 function setResultHeight(){
@@ -308,7 +307,7 @@ async function loadAll(showMessage=false){
     try{
       const eventText=await fetchText("event1.csv",stamp);
       newEventNames=parseCSV(eventText).map(r=>(r[0]||"").trim()).filter(v=>v && v!=="name");
-    }catch(_){ /* イベント設定がまだない場合は無効 */ }
+    }catch(_){}
     data=newData; options=newOptions; combinations=newCombinations; event1Names=newEventNames;
     renderAll();
     if(showMessage){
@@ -317,7 +316,7 @@ async function loadAll(showMessage=false){
         const updateText=await fetchText("update.txt",stamp);
         const note=updateText.trim();
         if(note) message+="\n"+note;
-      }catch(_){ /* update.txt は任意 */ }
+      }catch(_){}
       try{ sessionStorage.setItem("pendingUpdateToast",message); }catch(_){}
     }
     return true;
@@ -441,7 +440,7 @@ function renderResult(selected,isPage1){
   result.innerHTML=`<div class="result-title">検索結果</div><ul>${list}</ul>`;
 }
 
-/* ページ2の条件 */
+/* プライムマッチフェスの条件 */
 function populateIdolSelects(){
   const first=document.getElementById("idolSelect1");
   const second=document.getElementById("idolSelect2");
@@ -535,7 +534,7 @@ document.getElementById("confirmConditions").addEventListener("click",()=>{
   updateUI(2);
 });
 
-/* ページ3：data.csv の返しデータから発動可能なリンクシナジーを抽出 */
+/* アイドル引き：data.csv の返しデータから発動可能なリンクシナジーを抽出 */
 function renderSynergy(){
   const select=document.getElementById("synergyIdol");
   const keep=select.value;
@@ -547,7 +546,7 @@ function renderSynergy(){
   const root=document.getElementById("synergyList");root.replaceChildren();
   const groups=new Map();
   if(select.value){
-    // 発動可能な項目が0件でも、CSVに登録されている分類の見出しは表示する
+    /* 発動可能な項目が0件でも、CSVに登録されている分類の見出しは表示する */
     names.forEach(name=>{
       const cat=combinations.find(c=>c.name===name)?.category||"その他";
       if(!groups.has(cat))groups.set(cat,[]);
